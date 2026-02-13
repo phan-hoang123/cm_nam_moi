@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Điều Khiển Hạt 1 Tay - Đa Cử Chỉ</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+    <style>
+        body {
+            margin: 0;
+            background: #000;
+            overflow: hidden;
+            font-family: 'Segoe UI', sans-serif;
+            color: white;
+        }
+
+        /* Ẩn video input */
+        .input_video { display: none; }
+
+        /* UI Thông tin */
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.2);
+            width: 300px;
+            pointer-events: none; /* Click xuyên qua */
+        }
+
+        h2 { margin: 0 0 10px 0; color: #00ffff; text-transform: uppercase; font-size: 1.2rem; }
+        
+        .gesture-item {
+            display: flex;
+            align-items: center;
+            margin: 8px 0;
+            font-size: 0.95rem;
+            color: #ccc;
+        }
+        .icon { width: 30px; text-align: center; margin-right: 10px; font-size: 1.2rem; }
+        
+        /* Trạng thái hiện tại */
+        #current-status {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 2rem;
+            font-weight: bold;
+            text-shadow: 0 0 20px #00ffff;
+            text-align: center;
+        }
+
+        /* Loading */
+        #loading {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 1.5rem;
+            color: #ffcc00;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loading">⏳ Đang khởi động AI...</div>
+    <video class="input_video"></video>
+
+    <div id="hud">
+        <h2>Bảng Điều Khiển</h2>
+        <div class="gesture-item"><span class="icon">🖐️</span> Mở tay: Phóng to</div>
+        <div class="gesture-item"><span class="icon">✊</span> Nắm tay: Thu nhỏ</div>
+        <div class="gesture-item"><span class="icon">☝️</span> Chỉ ngón trỏ: Xoay khối</div>
+        <div class="gesture-item"><span class="icon">👌</span> Chạm ngón cái-trỏ: Đổi màu</div>
+    </div>
+
+    <div id="current-status">Đang tìm tay...</div>
+
+    <script>
+        /* =========================================
+           1. THREE.JS SETUP (HỆ THỐNG HẠT)
+           ========================================= */
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x000000, 0.02);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 30;
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        // Tạo Hạt
+        const particleCount = 5000; // Số lượng hạt
+        const geometry = new THREE.BufferGeometry();
+        const positions = [];
+        const originalPositions = []; // Lưu vị trí gốc
+        const colors = [];
+
+        // Tạo hình cầu ngẫu nhiên
+        const radius = 10;
+        const colorObj = new THREE.Color();
+
+        for (let i = 0; i < particleCount; i++) {
+            // Toạ độ cầu
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos((Math.random() * 2) - 1);
+            const r = radius * Math.cbrt(Math.random()); // Phân bố đều trong khối cầu
+
+            const x = r * Math.sin(phi) * Math.cos(theta);
+            const y = r * Math.sin(phi) * Math.sin(theta);
+            const z = r * Math.cos(phi);
+
+            positions.push(x, y, z);
+            originalPositions.push(x, y, z);
+
+            // Màu khởi tạo (Cyan)
+            colorObj.setHSL(0.5, 1.0, 0.5);
+            colors.push(colorObj.r, colorObj.g, colorObj.b);
+        }
+
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+
+        const material = new THREE.PointsMaterial({
+            size: 0.2,
+            vertexColors: true, // Cho phép mỗi hạt 1 màu
+            blending: THREE.AdditiveBlending,
+            transparent: true,
+            opacity: 0.8
+        });
+
+        const particles = new THREE.Points(geometry, material);
+        scene.add(particles);
+
+        /* =========================================
+           2. LOGIC TRẠNG THÁI & BIẾN
+           ========================================= */
+        let targetScale = 1.0;
+        let currentScale = 1.0;
+        
+        let rotationSpeedX = 0.002;
+        let rotationSpeedY = 0.002;
+        
+        let hueOffset = 0.5; // Màu hiện tại (0.0 -> 1.0)
+        let isRainbowMode = false;
+
+        const statusEl = document.getElementById('current-status');
+        const loadingEl = document.getElementById('loading');
+
+        /* =========================================
+           3. NHẬN DIỆN CỬ CHỈ (GESTURE LOGIC)
+           ========================================= */
+        
+        // Hàm tính khoảng cách giữa 2 điểm
+        function dist(p1, p2) {
+            return Math.sqrt(Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2));
+        }
+
+        function detectGesture(landmarks) {
+            const thumbTip = landmarks[4];
+            const indexTip = landmarks[8];
+            const middleTip = landmarks[12];
+            const ringTip = landmarks[16];
+            const pinkyTip = landmarks[20];
+            const wrist = landmarks[0];
+
+            // 1. Kiểm tra PINCH (Ngón cái chạm ngón trỏ)
+            const pinchDist = dist(thumbTip, indexTip);
+            if (pinchDist < 0.05) return "PINCH";
+
+            // 2. Kiểm tra FIST (Nắm tay)
+            // Logic: Đầu ngón tay gần cổ tay hơn khớp ngón tay
+            // Đơn giản hơn: Kiểm tra đầu ngón tay có gập xuống dưới khớp hay không
+            // Ở đây dùng cách check khoảng cách đầu ngón tay tới cổ tay so với khớp tới cổ tay
+            const fingerTips = [indexTip, middleTip, ringTip, pinkyTip];
+            let foldedCount = 0;
+            // Nếu đầu ngón tay y cao hơn (thấp hơn trên màn hình) khớp MCP (khớp nối bàn tay)
+            if (indexTip.y > landmarks[5].y) foldedCount++;
+            if (middleTip.y > landmarks[9].y) foldedCount++;
+            if (ringTip.y > landmarks[13].y) foldedCount++;
+            if (pinkyTip.y > landmarks[17].y) foldedCount++;
+
+            if (foldedCount >= 3) return "FIST";
+
+            // 3. Kiểm tra POINTING (Chỉ ngón trỏ)
+            // Ngón trỏ thẳng, các ngón khác gập
+            const isIndexExtended = indexTip.y < landmarks[6].y; // Index tip cao hơn khớp
+            if (isIndexExtended && foldedCount >= 2) return "POINT";
+
+            // 4. Mặc định là OPEN
+            return "OPEN";
+        }
+
+        function onResults(results) {
+            loadingEl.style.display = 'none';
+
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                const landmarks = results.multiHandLandmarks[0];
+                const gesture = detectGesture(landmarks);
+
+                // --- XỬ LÝ CỬ CHỈ ---
+                
+                // 1. PINCH: Đổi màu cầu vồng
+                if (gesture === "PINCH") {
+                    statusEl.innerText = "👌 ĐỔI MÀU";
+                    statusEl.style.color = "#ff00ff";
+                    hueOffset += 0.01;
+                    if (hueOffset > 1) hueOffset = 0;
+                    updateParticleColors(hueOffset);
+                    targetScale = 1.0; // Giữ nguyên kích thước
+                }
+                
+                // 2. FIST: Thu nhỏ
+                else if (gesture === "FIST") {
+                    statusEl.innerText = "✊ THU NHỎ";
+                    statusEl.style.color = "#ff3333";
+                    targetScale = 0.3; // Thu về rất nhỏ
+                }
+
+                // 3. POINT: Điều khiển xoay
+                else if (gesture === "POINT") {
+                    statusEl.innerText = "☝️ XOAY";
+                    statusEl.style.color = "#ffff00";
+                    targetScale = 1.0;
+                    
+                    // Map vị trí ngón trỏ (0->1) sang tốc độ xoay (-0.1 -> 0.1)
+                    const xPos = landmarks[8].x; 
+                    const yPos = landmarks[8].y;
+                    
+                    // Di chuyển ngón tay trái/phải để xoay nhanh/chậm
+                    rotationSpeedY = (xPos - 0.5) * 0.2; 
+                    rotationSpeedX = (yPos - 0.5) * 0.2;
+                }
+
+                // 4. OPEN: Phóng to (Mặc định)
+                else {
+                    statusEl.innerText = "🖐️ MỞ RỘNG";
+                    statusEl.style.color = "#00ff00";
+                    targetScale = 2.5; // Phóng to gấp 2.5 lần
+                    
+                    // Reset tốc độ xoay từ từ
+                    rotationSpeedX = 0.002;
+                    rotationSpeedY = 0.002;
+                }
+
+            } else {
+                statusEl.innerText = "Chưa thấy tay...";
+                statusEl.style.color = "#ccc";
+                targetScale = 1.0;
+            }
+        }
+
+        function updateParticleColors(hue) {
+            const colorsAttr = particles.geometry.attributes.color;
+            const color = new THREE.Color();
+            
+            for (let i = 0; i < particleCount; i++) {
+                // Tạo biến thiên màu nhẹ cho từng hạt để đẹp hơn
+                const variation = (i / particleCount) * 0.1; 
+                color.setHSL(hue + variation, 1.0, 0.5);
+                
+                colorsAttr.setXYZ(i, color.r, color.g, color.b);
+            }
+            colorsAttr.needsUpdate = true;
+        }
+
+        /* =========================================
+           4. KHỞI CHẠY MEDIAPIPE
+           ========================================= */
+        const hands = new Hands({locateFile: (file) => {
+            return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+        }});
+
+        hands.setOptions({
+            maxNumHands: 1, // CHỈ DÙNG 1 TAY
+            modelComplexity: 1,
+            minDetectionConfidence: 0.5,
+            minTrackingConfidence: 0.5
+        });
+
+        hands.onResults(onResults);
+
+        const videoElement = document.getElementsByClassName('input_video')[0];
+        const cameraInput = new Camera(videoElement, {
+            onFrame: async () => {
+                await hands.send({image: videoElement});
+            },
+            width: 640,
+            height: 480
+        });
+        cameraInput.start();
+
+        /* =========================================
+           5. ANIMATION LOOP
+           ========================================= */
+        function lerp(start, end, amt) {
+            return (1 - amt) * start + amt * end;
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // 1. Smooth Scale Transition
+            currentScale = lerp(currentScale, targetScale, 0.1);
+            particles.scale.set(currentScale, currentScale, currentScale);
+
+            // 2. Rotation
+            particles.rotation.y += rotationSpeedY;
+            particles.rotation.x += rotationSpeedX;
+
+            // 3. Dynamic Movement (Hạt thở nhẹ)
+            const time = Date.now() * 0.001;
+            const positions = particles.geometry.attributes.position.array;
+            
+            // Nếu đang ở trạng thái OPEN, cho hạt rung động mạnh hơn
+            const vibration = (currentScale > 1.5) ? 0.05 : 0.01;
+
+            // Render
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+    </script>
+</body>
+</html>
