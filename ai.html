@@ -2,340 +2,452 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Điều Khiển Hạt 1 Tay - Đa Cử Chỉ</title>
-    
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lì Xì Tết 2026 - Vạn Sự Như Ý</title>
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Montserrat:wght@400;600&family=Patrick+Hand&display=swap" rel="stylesheet">
     <style>
+        /* --- 1. CORE VARIABLES & RESET --- */
+        :root {
+            --red-primary: #D32F2F;
+            --red-dark: #8E0000;
+            --gold-primary: #FFD700;
+            --gold-light: #FFF59D;
+            --white: #FFFFFF;
+            --transition-speed: 0.6s;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
         body {
             margin: 0;
-            background: #000;
+            padding: 0;
+            font-family: 'Montserrat', sans-serif;
+            background-color: var(--red-dark);
+            background-image: radial-gradient(circle at center, var(--red-primary), var(--red-dark));
+            color: var(--gold-primary);
+            height: 100vh;
             overflow: hidden;
-            font-family: 'Segoe UI', sans-serif;
-            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
         }
 
-        /* Ẩn video input */
-        .input_video { display: none; }
-
-        /* UI Thông tin */
-        #hud {
+        #canvas-bg {
             position: absolute;
-            top: 20px;
-            left: 20px;
-            background: rgba(255, 255, 255, 0.1);
-            backdrop-filter: blur(10px);
-            padding: 20px;
-            border-radius: 12px;
-            border: 1px solid rgba(255,255,255,0.2);
-            width: 300px;
-            pointer-events: none; /* Click xuyên qua */
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
         }
 
-        h2 { margin: 0 0 10px 0; color: #00ffff; text-transform: uppercase; font-size: 1.2rem; }
+        #app-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px; /* Tăng chiều rộng để chứa 6 bao */
+            height: 100%;
+            max-height: 900px;
+            z-index: 10;
+            overflow: hidden;
+        }
+
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            text-align: center;
+            opacity: 0;
+            transform: scale(0.95);
+            transition: all var(--transition-speed) cubic-bezier(0.4, 0, 0.2, 1);
+            pointer-events: none;
+            background: rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(2px);
+        }
+
+        .screen.active {
+            opacity: 1;
+            transform: scale(1);
+            pointer-events: auto;
+        }
+
+        h1, h2 {
+            font-family: 'Dancing Script', cursive;
+            margin: 0;
+            line-height: 1.2;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        h1 { font-size: 3rem; margin-bottom: 10px; }
+        h2 { font-size: 2rem; color: var(--gold-light); }
+
+        .btn {
+            margin-top: 20px;
+            padding: 12px 30px;
+            font-size: 1.2rem;
+            font-family: 'Patrick Hand', cursive;
+            background: linear-gradient(45deg, var(--gold-primary), #FFA000);
+            color: var(--red-dark);
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(255, 215, 0, 0.4);
+            font-weight: bold;
+            text-transform: uppercase;
+            animation: pulse 2s infinite;
+        }
         
-        .gesture-item {
+        .btn:active { transform: scale(0.95); }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(255, 215, 0, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0); }
+        }
+
+        /* --- STYLE CHO LỜI CHÚC DÀI --- */
+        .wishes-box {
+            background: rgba(255, 255, 255, 0.15);
+            border: 2px solid var(--gold-primary);
+            padding: 20px;
+            border-radius: 15px;
+            width: 100%;
+            height: 300px; /* Cố định chiều cao */
+            overflow-y: auto; /* Cho phép cuộn nếu quá dài */
+            display: flex;
+            align-items: flex-start; /* Căn text lên trên */
+            justify-content: flex-start;
+            margin-bottom: 20px;
+            text-align: left;
+        }
+        
+        #typewriter-text {
+            font-family: 'Montserrat', sans-serif; /* Đổi font cho dễ đọc đoạn văn dài */
+            font-size: 1rem;
+            line-height: 1.6;
+            color: var(--white);
+            white-space: pre-wrap; /* Giữ định dạng xuống dòng */
+        }
+
+        /* --- GRID 6 BAO LÌ XÌ --- */
+        .lixi-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr); /* Mặc định 3 cột */
+            gap: 15px;
+            margin-top: 20px;
+            width: 100%;
+            perspective: 1000px;
+        }
+
+        .envelope-wrapper {
+            aspect-ratio: 2/3; /* Tỉ lệ chuẩn bao lì xì */
+            cursor: pointer;
+            transition: transform 0.3s;
+        }
+
+        .envelope-wrapper:hover { transform: translateY(-5px); }
+
+        .envelope {
+            width: 100%;
+            height: 100%;
+            background: var(--red-primary);
+            border: 2px solid var(--gold-primary);
+            border-radius: 8px;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+        
+        .envelope::before {
+            content: "LỘC";
+            font-family: 'Dancing Script', cursive;
+            font-size: 1.5rem;
+            color: var(--gold-primary);
+            border: 2px solid var(--gold-primary);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
             display: flex;
             align-items: center;
-            margin: 8px 0;
-            font-size: 0.95rem;
-            color: #ccc;
-        }
-        .icon { width: 30px; text-align: center; margin-right: 10px; font-size: 1.2rem; }
-        
-        /* Trạng thái hiện tại */
-        #current-status {
-            position: absolute;
-            bottom: 30px;
-            left: 50%;
-            transform: translateX(-50%);
-            font-size: 2rem;
-            font-weight: bold;
-            text-shadow: 0 0 20px #00ffff;
-            text-align: center;
+            justify-content: center;
         }
 
-        /* Loading */
-        #loading {
-            position: absolute;
-            top: 50%; left: 50%;
-            transform: translate(-50%, -50%);
-            font-size: 1.5rem;
-            color: #ffcc00;
+        /* --- KẾT QUẢ --- */
+        .result-card {
+            background: #fff;
+            color: var(--red-dark);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 0 30px var(--gold-primary);
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 4px solid var(--gold-primary);
+            width: 90%;
         }
+
+        .money-value {
+            font-size: 3.5rem;
+            font-weight: bold;
+            color: var(--red-primary);
+            display: block;
+            margin: 15px 0;
+            font-family: 'Dancing Script', cursive;
+        }
+
+        /* Mobile Adjustments */
+        @media (max-width: 500px) {
+            .lixi-grid {
+                grid-template-columns: repeat(2, 1fr); /* Mobile: 2 cột x 3 hàng */
+                gap: 10px;
+                padding: 0 20px;
+            }
+            h1 { font-size: 2.5rem; }
+            .wishes-box { height: 250px; font-size: 0.9rem; }
+        }
+
     </style>
 </head>
 <body>
 
-    <div id="loading">⏳ Đang khởi động AI...</div>
-    <video class="input_video"></video>
+    <canvas id="canvas-bg"></canvas>
 
-    <div id="hud">
-        <h2>Bảng Điều Khiển</h2>
-        <div class="gesture-item"><span class="icon">🖐️</span> Mở tay: Phóng to</div>
-        <div class="gesture-item"><span class="icon">✊</span> Nắm tay: Thu nhỏ</div>
-        <div class="gesture-item"><span class="icon">☝️</span> Chỉ ngón trỏ: Xoay khối</div>
-        <div class="gesture-item"><span class="icon">👌</span> Chạm ngón cái-trỏ: Đổi màu</div>
+    <div id="app-container">
+        
+        <section id="screen-intro" class="screen active">
+            <h1 style="font-size: 4rem; opacity: 0.2; position: absolute; z-index: -1;">2026</h1>
+            <h1>Chúc Mừng<br>Năm Mới</h1>
+            <h2>Xuân Ất Tỵ</h2>
+            <p style="color: #fff; margin-top: 15px;">Chạm để nhận lời chúc & Lì xì may mắn</p>
+            <button class="btn" onclick="app.goToScreen('screen-wishes')">Khai Xuân</button>
+        </section>
+
+        <section id="screen-wishes" class="screen">
+            <h2>Lời Chúc Năm Nay</h2>
+            <div class="wishes-box">
+                <span id="typewriter-text"></span>
+            </div>
+            <button class="btn" id="btn-to-game" style="opacity:0; transition: opacity 1s;" onclick="app.goToScreen('screen-game')">Nhận Lì Xì Ngay</button>
+        </section>
+
+        <section id="screen-game" class="screen">
+            <h2>Hái Lộc Đầu Năm</h2>
+            <p style="color: #fff; margin-bottom: 15px; font-size: 0.9rem;">Chọn 1 trong 6 bao lì xì bên dưới nhé!</p>
+            
+            <div class="lixi-grid">
+                <div class="envelope-wrapper" onclick="app.handlePick(0)"><div class="envelope"></div></div>
+                <div class="envelope-wrapper" onclick="app.handlePick(1)"><div class="envelope"></div></div>
+                <div class="envelope-wrapper" onclick="app.handlePick(2)"><div class="envelope"></div></div>
+                <div class="envelope-wrapper" onclick="app.handlePick(3)"><div class="envelope"></div></div>
+                <div class="envelope-wrapper" onclick="app.handlePick(4)"><div class="envelope"></div></div>
+                <div class="envelope-wrapper" onclick="app.handlePick(5)"><div class="envelope"></div></div>
+            </div>
+        </section>
+
+        <section id="screen-result" class="screen">
+            <div class="result-card">
+                <h3 style="margin:0;">Bạn nhận được</h3>
+                <span class="money-value" id="result-money">0 VNĐ</span>
+                <p style="font-style: italic; color: #555;">Món quà nhỏ - May mắn to!</p>
+                <div style="margin-top: 15px; border-top: 1px dashed #ccc; padding-top: 10px;">
+                    <strong>Lời nhắn:</strong><br>
+                    <span id="result-wish"></span>
+                </div>
+            </div>
+        </section>
+
     </div>
 
-    <div id="current-status">Đang tìm tay...</div>
-
     <script>
-        /* =========================================
-           1. THREE.JS SETUP (HỆ THỐNG HẠT)
-           ========================================= */
-        const scene = new THREE.Scene();
-        scene.fog = new THREE.FogExp2(0x000000, 0.02);
-
-        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
-        camera.position.z = 30;
-
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        document.body.appendChild(renderer.domElement);
-
-        // Tạo Hạt
-        const particleCount = 5000; // Số lượng hạt
-        const geometry = new THREE.BufferGeometry();
-        const positions = [];
-        const originalPositions = []; // Lưu vị trí gốc
-        const colors = [];
-
-        // Tạo hình cầu ngẫu nhiên
-        const radius = 10;
-        const colorObj = new THREE.Color();
-
-        for (let i = 0; i < particleCount; i++) {
-            // Toạ độ cầu
-            const theta = Math.random() * Math.PI * 2;
-            const phi = Math.acos((Math.random() * 2) - 1);
-            const r = radius * Math.cbrt(Math.random()); // Phân bố đều trong khối cầu
-
-            const x = r * Math.sin(phi) * Math.cos(theta);
-            const y = r * Math.sin(phi) * Math.sin(theta);
-            const z = r * Math.cos(phi);
-
-            positions.push(x, y, z);
-            originalPositions.push(x, y, z);
-
-            // Màu khởi tạo (Cyan)
-            colorObj.setHSL(0.5, 1.0, 0.5);
-            colors.push(colorObj.r, colorObj.g, colorObj.b);
-        }
-
-        geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-        geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-
-        const material = new THREE.PointsMaterial({
-            size: 0.2,
-            vertexColors: true, // Cho phép mỗi hạt 1 màu
-            blending: THREE.AdditiveBlending,
-            transparent: true,
-            opacity: 0.8
-        });
-
-        const particles = new THREE.Points(geometry, material);
-        scene.add(particles);
-
-        /* =========================================
-           2. LOGIC TRẠNG THÁI & BIẾN
-           ========================================= */
-        let targetScale = 1.0;
-        let currentScale = 1.0;
-        
-        let rotationSpeedX = 0.002;
-        let rotationSpeedY = 0.002;
-        
-        let hueOffset = 0.5; // Màu hiện tại (0.0 -> 1.0)
-        let isRainbowMode = false;
-
-        const statusEl = document.getElementById('current-status');
-        const loadingEl = document.getElementById('loading');
-
-        /* =========================================
-           3. NHẬN DIỆN CỬ CHỈ (GESTURE LOGIC)
-           ========================================= */
-        
-        // Hàm tính khoảng cách giữa 2 điểm
-        function dist(p1, p2) {
-            return Math.sqrt(Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2));
-        }
-
-        function detectGesture(landmarks) {
-            const thumbTip = landmarks[4];
-            const indexTip = landmarks[8];
-            const middleTip = landmarks[12];
-            const ringTip = landmarks[16];
-            const pinkyTip = landmarks[20];
-            const wrist = landmarks[0];
-
-            // 1. Kiểm tra PINCH (Ngón cái chạm ngón trỏ)
-            const pinchDist = dist(thumbTip, indexTip);
-            if (pinchDist < 0.05) return "PINCH";
-
-            // 2. Kiểm tra FIST (Nắm tay)
-            // Logic: Đầu ngón tay gần cổ tay hơn khớp ngón tay
-            // Đơn giản hơn: Kiểm tra đầu ngón tay có gập xuống dưới khớp hay không
-            // Ở đây dùng cách check khoảng cách đầu ngón tay tới cổ tay so với khớp tới cổ tay
-            const fingerTips = [indexTip, middleTip, ringTip, pinkyTip];
-            let foldedCount = 0;
-            // Nếu đầu ngón tay y cao hơn (thấp hơn trên màn hình) khớp MCP (khớp nối bàn tay)
-            if (indexTip.y > landmarks[5].y) foldedCount++;
-            if (middleTip.y > landmarks[9].y) foldedCount++;
-            if (ringTip.y > landmarks[13].y) foldedCount++;
-            if (pinkyTip.y > landmarks[17].y) foldedCount++;
-
-            if (foldedCount >= 3) return "FIST";
-
-            // 3. Kiểm tra POINTING (Chỉ ngón trỏ)
-            // Ngón trỏ thẳng, các ngón khác gập
-            const isIndexExtended = indexTip.y < landmarks[6].y; // Index tip cao hơn khớp
-            if (isIndexExtended && foldedCount >= 2) return "POINT";
-
-            // 4. Mặc định là OPEN
-            return "OPEN";
-        }
-
-        function onResults(results) {
-            loadingEl.style.display = 'none';
-
-            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
-                const landmarks = results.multiHandLandmarks[0];
-                const gesture = detectGesture(landmarks);
-
-                // --- XỬ LÝ CỬ CHỈ ---
-                
-                // 1. PINCH: Đổi màu cầu vồng
-                if (gesture === "PINCH") {
-                    statusEl.innerText = "👌 ĐỔI MÀU";
-                    statusEl.style.color = "#ff00ff";
-                    hueOffset += 0.01;
-                    if (hueOffset > 1) hueOffset = 0;
-                    updateParticleColors(hueOffset);
-                    targetScale = 1.0; // Giữ nguyên kích thước
-                }
-                
-                // 2. FIST: Thu nhỏ
-                else if (gesture === "FIST") {
-                    statusEl.innerText = "✊ THU NHỎ";
-                    statusEl.style.color = "#ff3333";
-                    targetScale = 0.3; // Thu về rất nhỏ
-                }
-
-                // 3. POINT: Điều khiển xoay
-                else if (gesture === "POINT") {
-                    statusEl.innerText = "☝️ XOAY";
-                    statusEl.style.color = "#ffff00";
-                    targetScale = 1.0;
-                    
-                    // Map vị trí ngón trỏ (0->1) sang tốc độ xoay (-0.1 -> 0.1)
-                    const xPos = landmarks[8].x; 
-                    const yPos = landmarks[8].y;
-                    
-                    // Di chuyển ngón tay trái/phải để xoay nhanh/chậm
-                    rotationSpeedY = (xPos - 0.5) * 0.2; 
-                    rotationSpeedX = (yPos - 0.5) * 0.2;
-                }
-
-                // 4. OPEN: Phóng to (Mặc định)
-                else {
-                    statusEl.innerText = "🖐️ MỞ RỘNG";
-                    statusEl.style.color = "#00ff00";
-                    targetScale = 2.5; // Phóng to gấp 2.5 lần
-                    
-                    // Reset tốc độ xoay từ từ
-                    rotationSpeedX = 0.002;
-                    rotationSpeedY = 0.002;
-                }
-
-            } else {
-                statusEl.innerText = "Chưa thấy tay...";
-                statusEl.style.color = "#ccc";
-                targetScale = 1.0;
-            }
-        }
-
-        function updateParticleColors(hue) {
-            const colorsAttr = particles.geometry.attributes.color;
-            const color = new THREE.Color();
+        const CONFIG = {
+            storageKey: 'tet_2026_pro_max_v2', // Đổi key mới để reset dữ liệu cũ
             
-            for (let i = 0; i < particleCount; i++) {
-                // Tạo biến thiên màu nhẹ cho từng hạt để đẹp hơn
-                const variation = (i / particleCount) * 0.1; 
-                color.setHSL(hue + variation, 1.0, 0.5);
+            // Danh sách lời chúc dài và ý nghĩa
+            longWishes: [
+                "Năm mới Xuân sang, chúc bạn và gia đình một năm an khang thịnh vượng. Mong rằng mọi lo toan của năm cũ sẽ tan biến, nhường chỗ cho niềm vui, sức khỏe dồi dào và những thành công rực rỡ. Chúc cho mỗi bước đường bạn đi đều có quý nhân phù trợ, công việc thuận buồm xuôi gió, tiền tài vào như nước sông Đà, tiền ra nhỏ giọt như cà phê phin!",
                 
-                colorsAttr.setXYZ(i, color.r, color.g, color.b);
-            }
-            colorsAttr.needsUpdate = true;
-        }
+                "Đầu xuân năm mới, chúc bạn luôn giữ được nụ cười trên môi và ngọn lửa đam mê trong tim. Chúc cho sức khỏe của cha mẹ luôn dồi dào, gia đạo êm ấm, vợ chồng hòa thuận, con cháu sum vầy. Mong rằng năm nay sẽ là một năm đột phá trong sự nghiệp, thăng quan tiến chức, vạn sự như ý, tỷ sự như mơ.",
+                
+                "Năm Ất Tỵ 2026, chúc bạn tâm luôn vững vàng, trí luôn sáng suốt để gặt hái được nhiều thành tựu mới. Chúc bạn có đủ dũng khí để vượt qua mọi thử thách, đủ yêu thương để chia sẻ với mọi người. Mong rằng túi tiền lúc nào cũng rủng rỉnh, tình duyên phơi phới, hạnh phúc đong đầy, đi đâu cũng gặp may mắn.",
+                
+                "Tống cựu nghênh tân, chúc bạn gạt bỏ hết những muộn phiền năm cũ. Năm mới chúc bạn: Đa tài, đa lộc, đa phú quý - Đắc thời, đắc lợi, đắc nhân tâm. Chúc cho những dự định ấp ủ bấy lâu nay sẽ thành hiện thực rực rỡ. Sức khỏe vô biên, kiếm được nhiều tiền, đời sướng như tiên!"
+            ],
 
-        /* =========================================
-           4. KHỞI CHẠY MEDIAPIPE
-           ========================================= */
-        const hands = new Hands({locateFile: (file) => {
-            return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
-        }});
+            // Cấu hình giải thưởng cố định
+            rewardsPool: [
+                { money: "2.000 VNĐ", note: "Lộc nhỏ lấy hên, cả năm bình yên!" },
+                { money: "5.000 VNĐ", note: "Tiền lẻ may mắn, vui vẻ cả năm!" },
+                { money: "10.000 VNĐ", note: "Tờ đỏ chói lọi, vận may đang tới!" },
+                { money: "20.000 VNĐ", note: "Xanh xanh hy vọng, sự nghiệp thăng hoa!" },
+                { money: "50.000 VNĐ", note: "Nửa trăm dằn túi, không lo lúi cúi!" },
+                { money: "100.000 VNĐ", note: "Lộc to nhất rồi! Năm nay phát tài!" }
+            ]
+        };
 
-        hands.setOptions({
-            maxNumHands: 1, // CHỈ DÙNG 1 TAY
-            modelComplexity: 1,
-            minDetectionConfidence: 0.5,
-            minTrackingConfidence: 0.5
-        });
-
-        hands.onResults(onResults);
-
-        const videoElement = document.getElementsByClassName('input_video')[0];
-        const cameraInput = new Camera(videoElement, {
-            onFrame: async () => {
-                await hands.send({image: videoElement});
+        const app = {
+            init: function() {
+                this.cacheDOM();
+                this.checkHistory();
+                this.initBackground();
             },
-            width: 640,
-            height: 480
-        });
-        cameraInput.start();
 
-        /* =========================================
-           5. ANIMATION LOOP
-           ========================================= */
-        function lerp(start, end, amt) {
-            return (1 - amt) * start + amt * end;
-        }
+            cacheDOM: function() {
+                this.typewriterEl = document.getElementById('typewriter-text');
+                this.btnToGame = document.getElementById('btn-to-game');
+                this.resultMoney = document.getElementById('result-money');
+                this.resultWish = document.getElementById('result-wish');
+            },
 
-        function animate() {
-            requestAnimationFrame(animate);
+            goToScreen: function(screenId) {
+                document.querySelector('.screen.active').classList.remove('active');
+                const nextScreen = document.getElementById(screenId);
+                nextScreen.classList.add('active');
 
-            // 1. Smooth Scale Transition
-            currentScale = lerp(currentScale, targetScale, 0.1);
-            particles.scale.set(currentScale, currentScale, currentScale);
+                if (screenId === 'screen-wishes') {
+                    this.runTypewriter();
+                }
+            },
 
-            // 2. Rotation
-            particles.rotation.y += rotationSpeedY;
-            particles.rotation.x += rotationSpeedX;
+            runTypewriter: function() {
+                // Chọn ngẫu nhiên 1 lời chúc dài
+                const text = CONFIG.longWishes[Math.floor(Math.random() * CONFIG.longWishes.length)];
+                
+                let i = 0;
+                this.typewriterEl.innerHTML = "";
+                const speed = 25; // Tốc độ gõ (nhanh hơn xíu vì văn bản dài)
 
-            // 3. Dynamic Movement (Hạt thở nhẹ)
-            const time = Date.now() * 0.001;
-            const positions = particles.geometry.attributes.position.array;
-            
-            // Nếu đang ở trạng thái OPEN, cho hạt rung động mạnh hơn
-            const vibration = (currentScale > 1.5) ? 0.05 : 0.01;
+                const type = () => {
+                    if (i < text.length) {
+                        this.typewriterEl.innerHTML += text.charAt(i);
+                        // Tự động scroll xuống dưới nếu text dài quá
+                        this.typewriterEl.parentElement.scrollTop = this.typewriterEl.parentElement.scrollHeight;
+                        i++;
+                        setTimeout(type, speed);
+                    } else {
+                        this.btnToGame.style.opacity = 1;
+                    }
+                };
+                type();
+            },
 
-            // Render
-            renderer.render(scene, camera);
-        }
+            checkHistory: function() {
+                const history = localStorage.getItem(CONFIG.storageKey);
+                if (history) {
+                    const data = JSON.parse(history);
+                    
+                    const introBtn = document.querySelector('#screen-intro .btn');
+                    introBtn.innerText = "Xem lại kết quả";
+                    introBtn.onclick = () => {
+                        this.showResult(data.money, data.note);
+                        document.querySelector('.screen.active').classList.remove('active');
+                        document.getElementById('screen-result').classList.add('active');
+                    };
+                }
+            },
 
-        animate();
+            handlePick: function(index) {
+                if (localStorage.getItem(CONFIG.storageKey)) {
+                    alert("Chỉ được nhận lộc 1 lần thôi nhé!");
+                    return;
+                }
 
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        });
+                // Random 1 trong 6 giải thưởng từ pool
+                const randIndex = Math.floor(Math.random() * CONFIG.rewardsPool.length);
+                const reward = CONFIG.rewardsPool[randIndex];
 
+                const saveData = {
+                    money: reward.money,
+                    note: reward.note,
+                    timestamp: new Date().getTime()
+                };
+                localStorage.setItem(CONFIG.storageKey, JSON.stringify(saveData));
+
+                // Hiệu ứng lật bao lì xì được chọn
+                const envelopes = document.querySelectorAll('.envelope');
+                envelopes[index].style.transform = "rotateY(180deg)";
+                
+                setTimeout(() => {
+                    this.showResult(reward.money, reward.note);
+                    this.goToScreen('screen-result');
+                }, 800);
+            },
+
+            showResult: function(money, note) {
+                this.resultMoney.innerText = money;
+                this.resultWish.innerText = note;
+            },
+
+            initBackground: function() {
+                // Giữ nguyên hiệu ứng hoa rơi cũ
+                const canvas = document.getElementById('canvas-bg');
+                const ctx = canvas.getContext('2d');
+                let width = canvas.width = window.innerWidth;
+                let height = canvas.height = window.innerHeight;
+                
+                window.addEventListener('resize', () => {
+                    width = canvas.width = window.innerWidth;
+                    height = canvas.height = window.innerHeight;
+                });
+
+                const particles = [];
+                const colors = ['#FFD700', '#FFF', '#FFA000', '#FFCDD2'];
+
+                class Particle {
+                    constructor() {
+                        this.x = Math.random() * width;
+                        this.y = Math.random() * height - height;
+                        this.size = Math.random() * 5 + 2;
+                        this.speedY = Math.random() * 2 + 1;
+                        this.speedX = Math.random() * 2 - 1;
+                        this.color = colors[Math.floor(Math.random() * colors.length)];
+                        this.rotation = Math.random() * 360;
+                    }
+                    update() {
+                        this.y += this.speedY;
+                        this.x += this.speedX;
+                        this.rotation += 2;
+                        if (this.y > height) {
+                            this.y = -10;
+                            this.x = Math.random() * width;
+                        }
+                    }
+                    draw() {
+                        ctx.save();
+                        ctx.translate(this.x, this.y);
+                        ctx.rotate(this.rotation * Math.PI / 180);
+                        ctx.fillStyle = this.color;
+                        ctx.beginPath();
+                        ctx.arc(0, 0, this.size, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                }
+
+                for(let i=0; i<40; i++) particles.push(new Particle());
+
+                function animate() {
+                    ctx.clearRect(0, 0, width, height);
+                    particles.forEach(p => { p.update(); p.draw(); });
+                    requestAnimationFrame(animate);
+                }
+                animate();
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => { app.init(); });
     </script>
 </body>
 </html>
